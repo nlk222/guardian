@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guardian · 服务器自愈守护器</title>
+<meta name="description" content="一个二进制 + 一份配置，帮你盯住自己的机器，坏了自动修，死了留证据。开源、单文件、零依赖。">
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3;
+    --dim:#8b949e; --accent:#3fb950; --warn:#d29922; --err:#f85149; --blue:#58a6ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
+  header{padding:72px 0 48px;border-bottom:1px solid var(--line)}
+  .badge{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:99px;font-size:12px;color:var(--dim);margin-bottom:18px}
+  h1{font-size:clamp(28px,6vw,44px);line-height:1.2;letter-spacing:-.5px;margin-bottom:14px}
+  .sub{color:var(--dim);font-size:17px;max-width:640px}
+  .cta{margin-top:26px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-block;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;border:none;cursor:pointer;font-family:inherit}
+  .btn-p{background:var(--accent);color:#04160b}
+  .btn-p:hover{filter:brightness(1.1)}
+  .btn-s{border:1px solid var(--line);color:var(--text);background:transparent}
+  .btn-s:hover{border-color:var(--accent)}
+  .ver{font-size:13px;color:var(--dim);font-family:ui-monospace,Menlo,Consolas,monospace}
+  h2{font-size:22px;margin:56px 0 18px;padding-bottom:10px;border-bottom:1px solid var(--line);scroll-margin-top:20px}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .card h3{font-size:16px;margin-bottom:8px;color:var(--accent)}
+  .card p{color:var(--dim);font-size:14px}
+  pre{background:#010409;border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:13px;line-height:1.6;color:#c9d1d9}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:14px 0}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:600;font-size:13px}
+  .ok{color:var(--accent)}.bad{color:var(--err)}.mut{color:var(--dim)}
+  .log{background:#010409;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12.5px;line-height:1.75;font-family:ui-monospace,Menlo,Consolas,monospace;overflow-x:auto}
+  .log .t{color:var(--dim)}.log .g{color:var(--accent)}.log .r{color:var(--err)}.log .y{color:var(--warn)}
+  .steps{counter-reset:s;list-style:none;padding:0}
+  .steps li{counter-increment:s;position:relative;padding-left:44px;margin-bottom:18px}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;background:var(--panel);border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--accent);font-weight:700}
+  .price{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:8px}
+  .plan{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;display:flex;flex-direction:column}
+  .plan.hl{border-color:var(--accent)}
+  .plan .n{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+  .plan .p{font-size:32px;font-weight:700;margin:8px 0 4px}
+  .plan .p small{font-size:15px;color:var(--dim);font-weight:400}
+  .plan ul{list-style:none;margin-top:14px;font-size:14px;color:var(--dim);flex:1}
+  .plan li{padding:5px 0;border-top:1px solid var(--line)}
+  .plan li::before{content:"✓ ";color:var(--accent)}
+  .plan .b{display:block;text-align:center;margin-top:14px;padding:9px;border-radius:7px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14px;font-weight:600}
+  .plan.hl .b{background:var(--accent);color:#04160b;border-color:var(--accent)}
+  .dl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-top:8px}
+  .ditem{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;text-decoration:none;color:var(--text);transition:border-color .15s}
+  .ditem:hover{border-color:var(--accent)}
+  .ditem .ico{font-size:26px;width:42px;text-align:center;flex-shrink:0}
+  .ditem .t1{font-weight:600;font-size:15px}
+  .ditem .t2{color:var(--dim);font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .stat{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:6px}
+  .st{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .st .v{font-size:22px;font-weight:700;color:var(--accent);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .st .l{color:var(--dim);font-size:12.5px;margin-top:2px}
+  footer{margin-top:64px;padding:28px 0 56px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+  .tag{display:inline-block;background:#21262d;border:1px solid var(--line);border-radius:5px;padding:2px 8px;font-size:12px;color:var(--dim);margin:3px 4px 3px 0}
+  .faq{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+  .faq summary{padding:13px 16px;cursor:pointer;font-weight:600;font-size:15px;background:var(--panel);list-style:none}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::before{content:"▸ ";color:var(--accent)}
+  .faq[open] summary::before{content:"▾ "}
+  .faq .body{padding:14px 16px;color:var(--dim);font-size:14.5px}
+  .faq .body p{margin-bottom:9px}
+  .faq .body p:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">开源 · 单二进制 · 零依赖 · MIT</span>
+  <h1>Guardian<br>服务器自愈守护器</h1>
+  <p class="sub">你的机器半死的时候，它在替你盯着、替你修、替你留证据。<br>
+  不是又一块只会亮红灯的监控面板——是一个能看懂"卡在哪一层"的取证工具。</p>
+  <div class="cta">
+    <a class="btn btn-p" href="#download">下载 v1.0</a>
+    <a class="btn btn-s" href="#start">快速开始</a>
+    <a class="btn btn-s" href="#probe">支持的探针</a>
+    <span class="ver">v1.0 · 2026-12</span>
+  </div>
+  <div style="margin-top:22px">
+    <span class="tag">Windows</span><span class="tag">Linux</span><span class="tag">macOS</span>
+    <span class="tag">x86_64 / ARM64</span><span class="tag">Rust</span><span class="tag">零运行时依赖</span><span class="tag">MIT License</span>
+  </div>
+</header>
+
+<h2>它做什么</h2>
+<div class="grid">
+  <div class="card"><h3>盯</h3><p>六种探针持续探测：http、tcp、进程、磁盘、文件、任意命令。间隔、超时、失败阈值全部你定。</p></div>
+  <div class="card"><h3>修</h3><p>连续失败超阈值自动执行你的修复命令。每个探针独立冷却与次数上限，不会疯狂重启。</p></div>
+  <div class="card"><h3>证</h3><p>故障前后自动落盘现场快照：内存、CPU、全部探针状态、完整进程与线程列表。</p></div>
+  <div class="card"><h3>报</h3><p>失败与恢复都推 webhook，可对接飞书、钉钉、Slack。日志自动轮转。</p></div>
+</div>
+
+<h2>为什么"快照"才是关键</h2>
+<p class="mut" style="margin-bottom:14px">普通监控只告诉你"挂了"。Guardian 告诉你<strong>卡在哪一层</strong>——这决定了你是该重启服务，还是该重启机器。</p>
+<div class="log">
+<span class="t">2026-12-18 18:29:26</span> | <span class="g">[BOOT]</span> guardian start probes=11 heals=2<br>
+<span class="t">2026-12-18 18:34:39</span> | <span class="g">[HB]</span> mem_free=2587MB mem_total=3873MB cpu=1% | <span class="g">dns=ok</span> <span class="g">ssh=ok</span> <span class="g">disk-data=ok</span> <span class="g">cpu-temp=ok</span><br>
+<span class="t">2026-12-18 19:02:11</span> | <span class="y">[EVENT]</span> probe api-health FAILED: connect:connection timed out<br>
+<span class="t">2026-12-18 19:02:41</span> | <span class="y">[HEAL]</span> heal#0 for probe api-health after 60s: systemctl restart my-api<br>
+<span class="t">2026-12-18 19:02:42</span> | <span class="y">[HEAL]</span> heal#0 result ok=true rc=0
+</div>
+<p class="mut" style="margin-top:14px">快照里的 <code>stuck</code> 字段是精髓：<code>status=fail, stuck=false</code> 说明是服务层问题，去翻服务日志；<code>stuck=true</code> 说明探针线程本身卡在系统调用里——<strong>重启服务没用，得重启机器</strong>。</p>
+
+<h2 id="download">下载</h2>
+<div class="dl">
+  <a class="ditem" href="https://github.com/nlk222/guardian/releases/download/v1.0/guardian-v1.0.zip" download>
+    <span class="ico">📦</span>
+    <span><span class="t1">完整包 v1.0</span><br><span class="t2">guardian-v1.0.zip · 1.7 MB</span></span>
+  </a>
+  <a class="ditem" href="https://github.com/nlk222/guardian/releases/download/v1.0/guardian-windows-x64.exe" download>
+    <span class="ico">🪟</span>
+    <span><span class="t1">Windows x64</span><br><span class="t2">guardian-windows-x64.exe · 5.2 MB</span></span>
+  </a>
+  <a class="ditem" href="https://github.com/nlk222/guardian/releases/download/v1.0/guardian-linux-aarch64" download>
+    <span class="ico">🐧</span>
+    <span><span class="t1">Linux ARM64</span><br><span class="t2">guardian-linux-aarch64 · 778 KB</span></span>
+  </a>
+  <a class="ditem" href="https://github.com/nlk222/guardian" target="_blank" rel="noopener">
+    <span class="ico">📄</span>
+    <span><span class="t1">源码 & 文档</span><br><span class="t2">github.com/nlk222/guardian</span></span>
+  </a>
+</div>
+<p class="mut" style="margin-top:14px;font-size:13.5px">
+完整包内含：Windows 与 Linux 二进制、配置模板、安装脚本（Windows 计划任务 / Linux systemd / OpenWrt procd）、四份中文文档。
+</p>
+
+<h2>实战部署</h2>
+<p class="mut" style="margin-bottom:12px">不是 demo，是真在生产环境跑了几个月：</p>
+<div class="stat">
+  <div class="st"><div class="v">11</div><div class="l">OpenWrt 软路由探针（面板/DNS/SSH/容器/磁盘/温度）</div></div>
+  <div class="st"><div class="v">5</div><div class="l">Windows 服务器探针（API/文件服务/进程/磁盘/内存）</div></div>
+  <div class="st"><div class="v">3–5MB</div><div class="l">空载内存占用</div></div>
+  <div class="st"><div class="v">6</div><div class="l">支持的探针类型</div></div>
+</div>
+<div class="log" style="margin-top:14px">
+<span class="t"># OpenWrt 软路由 (ARM64) 真实心跳输出</span><br>
+18:34:39 | <span class="g">[HB]</span> mem_free=2587MB mem_total=3873MB cpu=1% | backup-dir=<span class="g">ok</span> container-dssearch=<span class="g">ok</span> container-hermes=<span class="g">ok</span> cpu-temp=<span class="g">ok</span> disk-data=<span class="g">ok</span> disk-root=<span class="g">ok</span> disk-usage=<span class="g">ok</span> dns=<span class="g">ok</span> op-panel=<span class="g">ok</span> op-panel-https=<span class="g">ok</span> ssh=<span class="g">ok</span>
+</div>
+
+<h2 id="probe">支持的探针</h2>
+<table>
+<tr><th>类型</th><th>关键配置</th><th>用途</th></tr>
+<tr><td><code>http</code></td><td>url, expect_status</td><td>Web 服务 / API 健康检查</td></tr>
+<tr><td><code>tcp</code></td><td>host, port</td><td>数据库、Redis、SSH 端口存活</td></tr>
+<tr><td><code>process</code></td><td>command</td><td>某程序还在不在</td></tr>
+<tr><td><code>disk</code></td><td>path</td><td>磁盘还能不能真写进去（坏道会挂在这）</td></tr>
+<tr><td><code>file</code></td><td>path</td><td>目录 / 文件还在不在</td></tr>
+<tr><td><code>command</code></td><td>command</td><td>任意判断：温度、占用率、剩余空间</td></tr>
+</table>
+<p class="mut" style="font-size:13.5px">建议至少配一个 <code>disk</code> 探针。磁盘写失败是很多"整机半死"的真实根因，只看服务层会误判。</p>
+
+<h2 id="start">三步上手</h2>
+<ol class="steps">
+  <li><strong>写配置</strong> —— 复制样例，改几个地址</li>
+  <li><strong>诊断一次</strong> —— <code>guardian -c guardian.ini --once</code>，全 OK 再往下</li>
+  <li><strong>常驻运行</strong> —— systemd / 计划任务 / OpenWrt procd，三选一</li>
+</ol>
+<pre><code>[general]
+log_file = ./data/guardian.log
+snapshot_dir = ./data/snapshots
+
+[[probe]]
+name         = my-api
+type         = http
+url          = http://127.0.0.1:3000/healthz
+expect_status = 200
+interval_sec = 10
+fail_threshold = 3
+
+[[heal]]
+probe        = my-api
+delay_sec    = 60
+cooldown_sec = 600
+max_runs     = 5
+command      = systemctl restart my-api</code></pre>
+
+<h2>常见问题</h2>
+<details class="faq"><summary>Windows 会被杀毒软件拦吗？</summary>
+<div class="body"><p>不会。Rust 编译的单文件程序，无混淆、无注入行为、不联网（除非你配了 webhook）。首次运行如被 SmartScreen 提示，右键 → 属性 → 勾选"解除锁定" → 确定。</p></div></details>
+<details class="faq"><summary>需要管理员权限吗？</summary>
+<div class="body"><p>Windows 需要（建议 SYSTEM 运行才能自愈）；Linux 需要 sudo，但可自行降权运行。</p></div></details>
+<details class="faq"><summary>资源占用大吗？</summary>
+<div class="body"><p>空载内存 3–5 MB，CPU 接近 0。每 60 秒写一行心跳日志，日志自动轮转。</p></div></details>
+<details class="faq"><summary>会不会把我服务器重启了？</summary>
+<div class="body"><p>不会。Guardian 本身只重启<strong>你在配置里指定的服务</strong>，不会重启机器。想要机器级重启，自己在 command 里写重启命令。</p></div></details>
+<details class="faq"><summary>自愈命令写错了怎么办？</summary>
+<div class="body"><p>自愈有冷却和次数上限（默认 5 次），不会无限执行。改错了看日志里的 <code>[HEAL]</code> 记录，里面有完整命令和输出。探针恢复后配额会自动重置。</p></div></details>
+<details class="faq"><summary>能监控面板上的指标吗？</summary>
+<div class="body"><p>可以。用 <code>command</code> 类型探针跑任意命令，退出码 0 就是正常。比如 CPU 温度、磁盘占用率、剩余空间。</p></div></details>
+
+<h2>开源 / 商用</h2>
+<div class="price">
+  <div class="plan">
+    <div class="n">个人版</div><div class="p">免费</div>
+    <div class="mut" style="font-size:14px">完整功能，不限机器数</div>
+    <ul><li>全部探针类型</li><li>自愈与冷却</li><li>现场快照</li><li>Webhook 告警</li></ul>
+    <a class="b" href="https://github.com/nlk222/guardian/releases/download/v1.0/guardian-v1.0.zip" download>直接下载</a>
+  </div>
+  <div class="plan hl">
+    <div class="n">商用支持</div><div class="p">按需</div>
+    <div class="mut" style="font-size:14px">给团队 / 生产环境</div>
+    <ul><li>私有源定制</li><li>新增探针类型</li><li>Windows 服务封装</li><li>部署协助</li></ul>
+    <a class="b" href="#contact">获取支持</a>
+  </div>
+  <div class="plan">
+    <div class="n">源码授权</div><div class="p">议价</div>
+    <div class="mut" style="font-size:14px">闭源集成进你的产品</div>
+    <ul><li>完整源码</li><li>可改可嵌</li><li>转售授权</li><li>技术答疑</li></ul>
+    <a class="b" href="#contact">获取授权</a>
+  </div>
+</div>
+
+<h2 id="contact">联系方式</h2>
+<p class="mut">部署协助、定制探针、源码授权 —— 请说明你的机器类型（Windows / Linux / OpenWrt）和想监控的服务，我可以给出具体配置。</p>
+
+<footer>
+  Guardian · 单文件 Rust 守护器 · 配置驱动 · MIT License<br>
+  <span class="mut">仅供合法的运维与自有设备使用。</span>
+</footer>
+</div>
+</body>
+</html>

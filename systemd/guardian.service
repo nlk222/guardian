@@ -1,0 +1,27 @@
+[Unit]
+Description=Guardian - 通用主机/服务器自愈守护器
+Documentation=https://github.com/your-org/guardian
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/guardian/guardian -c /opt/guardian/guardian.ini
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+# 日志写文件，不进 journald（journald 挂了守护器还在工作）
+StandardOutput=null
+StandardError=null
+LimitNOFILE=65535
+# 安全加固：除了执行自愈命令外不需要任何特权
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/guardian/data
+# 自愈命令需要执行权限时，在这里白名单
+# RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

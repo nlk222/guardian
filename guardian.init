@@ -1,0 +1,40 @@
+#!/bin/sh /etc/rc.common
+# Guardian 守护器 (OpenWrt)
+USE_PROCD=1
+START=99
+STOP=10
+
+EXTRA_COMMANDS="status check"
+EXTRA_HELP="	status  查看运行状态
+	check   立即跑一次探针诊断"
+
+PROG=/usr/local/bin/guardian
+CONFIG=/etc/guardian.ini
+
+start_service() {
+    mkdir -p /mnt/data/guardian/snapshots
+    procd_open_instance
+    procd_set_param command $PROG -c $CONFIG
+    procd_set_param respawn 3600 5 5
+    procd_set_param stdout 1
+    procd_set_param stderr 1
+    procd_set_param file $CONFIG
+    procd_close_instance
+}
+
+stop_service() {
+    stop "$PROG"
+}
+
+service_triggers() {
+    procd_add_reload_trigger $CONFIG
+}
+
+status() {
+    echo "进程: $(pgrep -f 'guardian -c' | tr '\n' ' ')"
+    echo "日志: $(tail -1 /mnt/data/guardian/guardian.log 2>/dev/null)"
+}
+
+check() {
+    $PROG -c $CONFIG --once
+}
