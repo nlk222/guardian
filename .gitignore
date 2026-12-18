@@ -2,4 +2,5 @@ data/
 *.log
 guardian.ini
 releases/
+dist/
 target/
